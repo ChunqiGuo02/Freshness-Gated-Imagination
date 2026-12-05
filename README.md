@@ -1,10 +1,6 @@
 # Freshness-Gated Imagination
 
-Code for **Freshness-Gated Imagination: Hierarchical Trust for World Models** (NeurIPS 2026).
-
-Chunqi Guo
-
-Sichuan Agricultural University
+Codebase(v1.0) for **Freshness-Gated Imagination: Hierarchical Trust for World Models** (NeurIPS 2026).
 
 FGI is a trust layer for latent world models. A rollout-level controller adapts the imagination horizon, the replay distribution and the number of world-model updates. A per-step path-trust weight, read from the entropy of the RSSM one-step prior, scales each imagined step of the actor and critic losses. The layer attaches to DreamerV3 through quantities the model already computes and leaves its architecture and learning targets unchanged.
 
