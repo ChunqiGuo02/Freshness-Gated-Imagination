@@ -103,8 +103,8 @@ The DreamerV3 backbone is the [R2-Dreamer](https://github.com/NM512/r2dreamer) P
 ```bibtex
 @inproceedings{guo2026fgi,
   title     = {Freshness-Gated Imagination: Hierarchical Trust for World Models},
-  author    = {Guo, Chunqi},
-  booktitle = {Advances in Neural Information Processing Systems},
+  author    = {Chunqi Guo},
+  booktitle = {The Fortieth Annual Conference on Neural Information Processing Systems},
   year      = {2026}
 }
 ```
