@@ -1,0 +1,69 @@
+diff --git a/main.py b/main.py
+--- a/main.py
++++ b/main.py
+@@ -1,4 +1,6 @@
+ import argparse
++import json
++import math
+ import os
+ 
+ import numpy as np
+@@ -18,6 +20,15 @@
+ 
+ # Hyperparameters
+ parser = argparse.ArgumentParser(description='Dual Mind World Model')
++# FGI per-step gate, off by default: g_t = sigmoid((q_alpha - H_t) / T), with H_t the
++# entropy of the one-step prior and q_alpha its quantile over the batch at step t.
++# The gate multiplies the actor objective after lambda_return; value targets are not gated.
++parser.add_argument('--fgi-gate', action='store_true',
++                    help='enable the FGI per-step entropy gate on the actor objective')
++parser.add_argument('--fgi-quantile', type=float, default=0.95,
++                    help='per-step within-batch entropy quantile for the gate threshold')
++parser.add_argument('--fgi-temperature', type=float, default=1.0,
++                    help='sigmoid temperature T of the FGI gate')
+ parser.add_argument('--id', type=str, default='default', help='Experiment ID')
+ parser.add_argument('--seed', type=int, default=1, metavar='S', help='Random seed')
+ parser.add_argument('--disable-cuda', action='store_true', help='Disable CUDA')
+@@ -141,6 +152,11 @@
+ # Setup
+ results_dir = os.path.join('results', '{}_{}'.format(args.env, args.id))
+ os.makedirs(results_dir, exist_ok=True)
++# Gate statistics are appended to this file when --fgi-gate is set.
++fgi_diag_state = {'path': os.path.join(results_dir, 'fgi_gate_log.jsonl'), 'updates': 0}
++if args.fgi_gate:
++    print(' ' * 26 + 'FGI gate: ENABLED (per-step batch quantile={}, T={})'.format(
++        args.fgi_quantile, args.fgi_temperature))
+ np.random.seed(args.seed)
+ torch.manual_seed(args.seed)
+ if torch.cuda.is_available() and not args.disable_cuda:
+@@ -649,7 +665,29 @@
+             imged_reward, value_pred, bootstrap=value_pred[-1], discount=args.discount, lambda_=args.disclam
+         )
+ 
+-        actor_loss = -torch.mean(returns)
++        if args.fgi_gate:
++            # H_t is the closed-form entropy of the diagonal Gaussian one-step prior;
++            # the threshold is its quantile over the batch at each imagined step.
++            # `returns` is left as is, so the value target below is not gated.
++            with torch.no_grad():
++                fgi_H = (0.5 * math.log(2.0 * math.pi * math.e)
++                         + torch.log(imged_prior_std_devs)).sum(dim=-1)  # (T-1, N)
++                fgi_q = torch.quantile(fgi_H, args.fgi_quantile, dim=1, keepdim=True)
++                fgi_g = torch.sigmoid((fgi_q - fgi_H) / args.fgi_temperature)
++            actor_loss = -torch.mean(returns * fgi_g)
++            # trunc_ratio is 1 - mean gate.
++            fgi_diag_state['updates'] += 1
++            with open(fgi_diag_state['path'], 'a') as _f:
++                _f.write(json.dumps({
++                    'update': fgi_diag_state['updates'],
++                    'episode': episode,
++                    'env_steps': metrics['steps'][-1] if metrics['steps'] else 0,
++                    'trunc_ratio': round(1.0 - fgi_g.mean().item(), 4),
++                    'mean_prior_entropy': round(fgi_H.mean().item(), 4),
++                    'per_step_gates': [round(v, 4) for v in fgi_g.mean(dim=1).tolist()],
++                }) + '\n')
++        else:
++            actor_loss = -torch.mean(returns)
+         # Update model parameters
+         actor_optimizer.zero_grad()
+         actor_loss.backward()
