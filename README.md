@@ -71,7 +71,7 @@ bash scripts/dmc_proprio.sh <baseline|full> <task> <seed>
 
 ## FGI on DMWM
 
-`patches/dmwm_fgi.patch` adds the per-step gate to the actor loss of the official DMWM implementation (Li et al., 2025), as in the appendix experiment on a second RSSM world model. Apply it from the root of a DMWM checkout and train with the gate switched on:
+`patches/dmwm_fgi.patch` adds the per-step gate to the actor loss of the [official DMWM implementation](https://github.com/news-vt/DMWM) (Wang et al., 2025), as in the appendix experiment on a second RSSM world model. Apply it from the root of a DMWM checkout and train with the gate switched on:
 
 ```bash
 git apply <fgi_dir>/patches/dmwm_fgi.patch
